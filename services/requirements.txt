@@ -1,0 +1,6 @@
+# HTTP client for calling external TTS/APIs
+httpx>=0.25.0
+pydantic>=2.5.0
+
+# Audio processing
+numpy>=1.24.0

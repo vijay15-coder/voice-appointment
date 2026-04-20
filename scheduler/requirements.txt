@@ -1,0 +1,12 @@
+# Task queue
+celery>=5.3.0
+
+# Redis as Celery broker and result backend
+redis>=5.0.0
+
+# Database access for campaign/patient data
+sqlalchemy>=2.0.0
+asyncpg>=0.29.0
+
+# Data validation
+pydantic>=2.5.0

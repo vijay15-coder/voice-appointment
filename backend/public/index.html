@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voice AI Clinical Booking</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f4f8; color: #1a202c; }
+    .header { background: linear-gradient(135deg, #2563eb, #7c3aed); color: white; padding: 24px; text-align: center; }
+    .header h1 { font-size: 24px; margin-bottom: 4px; }
+    .header p { opacity: 0.85; font-size: 14px; }
+    .container { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    .card { background: white; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .card h2 { font-size: 18px; margin-bottom: 16px; color: #2563eb; }
+    .form-row { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .form-group { flex: 1; min-width: 150px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #4a5568; }
+    select, input { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
+    select:focus, input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+    .btn { padding: 10px 24px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .btn-primary { background: #2563eb; color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-warning { background: #f59e0b; color: white; }
+    .btn-warning:hover { background: #d97706; }
+    .btn-sm { padding: 6px 14px; font-size: 12px; }
+    .slots { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .slot { padding: 8px 16px; background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 8px; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+    .slot:hover { background: #d1fae5; }
+    .slot.selected { background: #2563eb; color: white; border-color: #2563eb; }
+    .toast { position: fixed; top: 20px; right: 20px; padding: 14px 20px; border-radius: 8px; color: white; font-size: 14px; z-index: 999; animation: slideIn 0.3s ease; }
+    .toast.success { background: #10b981; }
+    .toast.error { background: #ef4444; }
+    .toast.info { background: #3b82f6; }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 13px; }
+    th { font-weight: 600; color: #6b7280; font-size: 12px; text-transform: uppercase; }
+    .status { padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+    .status.confirmed { background: #ecfdf5; color: #059669; }
+    .empty { text-align: center; padding: 32px; color: #9ca3af; }
+    .reschedule-form { display: none; margin-top: 8px; padding: 12px; background: #f9fafb; border-radius: 8px; }
+    .reschedule-form.active { display: flex; gap: 8px; align-items: end; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🏥 Voice AI Clinical Booking</h1>
+    <p>Book, reschedule, or cancel appointments</p>
+  </div>
+  <div class="container">
+    <!-- Book Appointment -->
+    <div class="card">
+      <h2>📅 Book an Appointment</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Doctor</label>
+          <select id="doctor"><option value="">Loading...</option></select>
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" id="date" />
+        </div>
+      </div>
+      <div id="available-slots"></div>
+      <div style="margin-top: 16px;">
+        <button class="btn btn-primary" onclick="bookAppointment()">Book Appointment</button>
+      </div>
+    </div>
+
+    <!-- Voice Chat Demo -->
+    <div class="card">
+      <h2>🎙️ Voice AI Chat (Text Demo)</h2>
+      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">Type what you'd say to the voice assistant. Try: "Book an appointment with Dr. Smith tomorrow at 10am"</p>
+      <div id="chat-messages" style="max-height:300px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;padding:12px;margin-bottom:12px;background:#f9fafb;"></div>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="chat-input" placeholder="Type your message..." style="flex:1" onkeydown="if(event.key==='Enter')sendChat()" />
+        <button class="btn btn-primary" onclick="sendChat()">Send</button>
+      </div>
+      <div style="margin-top:8px;">
+        <span style="font-size:11px;color:#9ca3af;">Try: "Book with Dr. Patel on 2026-04-25 at 2pm" · "Check Dr. Kumar's availability" · "Cancel my appointment" · "नमस्ते" (Hindi) · "வணக்கம்" (Tamil)</span>
+      </div>
+    </div>
+
+    <!-- My Appointments -->
+    <div class="card">
+      <h2>📋 My Appointments</h2>
+      <div id="appointments-list"><div class="empty">No appointments yet. Book one above!</div></div>
+    </div>
+  </div>
+
+  <script>
+    let doctors = [];
+    let selectedSlot = null;
+
+    // Set default date to today
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('date').value = today;
+    document.getElementById('date').min = today;
+
+    function showToast(msg, type = 'success') {
+      const t = document.createElement('div');
+      t.className = `toast ${type}`;
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 3500);
+    }
+
+    async function loadDoctors() {
+      const res = await fetch('/api/doctors');
+      doctors = await res.json();
+      const sel = document.getElementById('doctor');
+      sel.innerHTML = '<option value="">-- Select a Doctor --</option>' +
+        doctors.map(d => `<option value="${d.id}">${d.name} — ${d.specialization || 'General'}</option>`).join('');
+    }
+
+    async function loadSlots() {
+      const doctorId = document.getElementById('doctor').value;
+      const date = document.getElementById('date').value;
+      const container = document.getElementById('available-slots');
+      selectedSlot = null;
+      if (!doctorId || !date) { container.innerHTML = ''; return; }
+      const res = await fetch(`/api/availability/${doctorId}?date=${date}`);
+      const slots = await res.json();
+      if (slots.length === 0) {
+        container.innerHTML = '<p style="color:#9ca3af;margin-top:8px;">No available slots for this date.</p>';
+        return;
+      }
+      container.innerHTML = '<label style="font-size:13px;font-weight:600;color:#4a5568;">Available Slots</label><div class="slots">' +
+        slots.map(s => `<div class="slot" onclick="selectSlot(this,'${s.startTime}')">${s.startTime} - ${s.endTime}</div>`).join('') + '</div>';
+    }
+
+    function selectSlot(el, time) {
+      document.querySelectorAll('.slot').forEach(s => s.classList.remove('selected'));
+      el.classList.add('selected');
+      selectedSlot = time;
+    }
+
+    async function bookAppointment() {
+      const doctorId = document.getElementById('doctor').value;
+      const date = document.getElementById('date').value;
+      if (!doctorId) return showToast('Please select a doctor', 'error');
+      if (!date) return showToast('Please select a date', 'error');
+      if (!selectedSlot) return showToast('Please select a time slot', 'error');
+
+      const res = await fetch('/api/appointments/book', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ doctorId, date, time: selectedSlot, appointmentType: 'general' }),
+      });
+      const data = await res.json();
+      if (data.code) {
+        showToast(`${data.code}: ${data.message}`, 'error');
+        return;
+      }
+      const doc = doctors.find(d => d.id === doctorId);
+      showToast(`Booked with ${doc?.name || doctorId} on ${date} at ${selectedSlot}`);
+      selectedSlot = null;
+      loadSlots();
+      loadAppointments();
+    }
+
+    async function loadAppointments() {
+      const res = await fetch('/api/appointments');
+      const appts = await res.json();
+      const container = document.getElementById('appointments-list');
+      if (appts.length === 0) {
+        container.innerHTML = '<div class="empty">No appointments yet. Book one above!</div>';
+        return;
+      }
+      container.innerHTML = `<table><thead><tr><th>Doctor</th><th>Date</th><th>Time</th><th>Status</th><th>Actions</th></tr></thead><tbody>` +
+        appts.map(a => {
+          const doc = doctors.find(d => d.id === a.doctorId);
+          return `<tr id="row-${a.id}">
+            <td>${doc?.name || a.doctorId}</td>
+            <td>${a.date}</td>
+            <td>${a.startTime} - ${a.endTime}</td>
+            <td><span class="status confirmed">${a.status}</span></td>
+            <td>
+              <button class="btn btn-warning btn-sm" onclick="toggleReschedule('${a.id}')">Reschedule</button>
+              <button class="btn btn-danger btn-sm" onclick="cancelAppt('${a.id}')">Cancel</button>
+              <div class="reschedule-form" id="resc-${a.id}">
+                <input type="date" id="resc-date-${a.id}" min="${today}" value="${today}" style="width:140px" />
+                <input type="time" id="resc-time-${a.id}" value="10:00" style="width:110px" />
+                <button class="btn btn-primary btn-sm" onclick="rescheduleAppt('${a.id}')">Confirm</button>
+              </div>
+            </td>
+          </tr>`;
+        }).join('') + '</tbody></table>';
+    }
+
+    function toggleReschedule(id) {
+      const el = document.getElementById(`resc-${id}`);
+      el.classList.toggle('active');
+    }
+
+    async function rescheduleAppt(id) {
+      const newDate = document.getElementById(`resc-date-${id}`).value;
+      const newTime = document.getElementById(`resc-time-${id}`).value;
+      const res = await fetch(`/api/appointments/${id}/reschedule`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newDate, newTime }),
+      });
+      const data = await res.json();
+      if (data.code) {
+        showToast(`${data.code}: ${data.message}`, 'error');
+        return;
+      }
+      showToast(`Rescheduled to ${newDate} at ${newTime}`);
+      loadAppointments();
+      loadSlots();
+    }
+
+    async function cancelAppt(id) {
+      if (!confirm('Are you sure you want to cancel this appointment?')) return;
+      const res = await fetch(`/api/appointments/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        showToast('Appointment cancelled');
+      } else {
+        showToast(data.message, 'error');
+      }
+      loadAppointments();
+      loadSlots();
+    }
+
+    document.getElementById('doctor').addEventListener('change', loadSlots);
+    document.getElementById('date').addEventListener('change', loadSlots);
+
+    // --- Chat functionality ---
+    let chatSessionId = null;
+
+    function addChatMessage(role, text, meta) {
+      const container = document.getElementById('chat-messages');
+      const div = document.createElement('div');
+      div.style.cssText = `margin-bottom:10px;padding:8px 12px;border-radius:8px;max-width:80%;${
+        role === 'patient'
+          ? 'background:#dbeafe;margin-left:auto;text-align:right;'
+          : 'background:#f0fdf4;'
+      }`;
+      div.innerHTML = `<div style="font-size:13px;">${text}</div>`;
+      if (meta) {
+        div.innerHTML += `<div style="font-size:11px;color:#6b7280;margin-top:4px;">Intent: ${meta.intent} | Language: ${meta.language}${meta.entities ? ' | Entities: ' + JSON.stringify(meta.entities) : ''}</div>`;
+      }
+      container.appendChild(div);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function sendChat() {
+      const input = document.getElementById('chat-input');
+      const message = input.value.trim();
+      if (!message) return;
+      input.value = '';
+
+      addChatMessage('patient', message);
+
+      try {
+        const res = await fetch('http://localhost:8000/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message, session_id: chatSessionId }),
+        });
+        const data = await res.json();
+        chatSessionId = data.session_id;
+        addChatMessage('agent', data.response, {
+          intent: data.intent,
+          language: data.language,
+          entities: Object.keys(data.entities).length > 0 ? data.entities : null,
+        });
+      } catch (err) {
+        addChatMessage('agent', 'Could not reach the AI agent. Make sure it is running on port 8000.', { intent: 'error', language: 'en' });
+      }
+    }
+
+    // Init
+    loadDoctors().then(() => loadSlots());
+    loadAppointments();
+  </script>
+</body>
+</html>

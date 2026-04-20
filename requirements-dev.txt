@@ -1,0 +1,16 @@
+# Shared development and testing dependencies for all Python packages
+# Install with: pip install -r requirements-dev.txt
+
+# Testing framework
+pytest>=7.4.0
+pytest-asyncio>=0.23.0
+pytest-cov>=4.1.0
+
+# Property-based testing
+hypothesis>=6.92.0
+
+# Async test support
+anyio>=4.2.0
+
+# HTTP mocking for tests
+respx>=0.20.0

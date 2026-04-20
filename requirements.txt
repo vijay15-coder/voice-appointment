@@ -1,0 +1,7 @@
+# Root-level requirements: installs all Python package dependencies
+# For development/testing deps, also install: pip install -r requirements-dev.txt
+
+-r agent/requirements.txt
+-r services/requirements.txt
+-r memory/requirements.txt
+-r scheduler/requirements.txt
